@@ -13,11 +13,15 @@ import {
   positionWorld,
   positionLocal,
   time,
+  uniform,
   vec2,
   hash,
   instanceIndex,
   If,
 } from "three/tsl";
+
+// for pixelation
+import { pixelationPass } from "three/examples/jsm/tsl/display/PixelationPassNode.js";
 
 import * as THREE from "three/webgpu";
 
@@ -28,7 +32,7 @@ let renderPipeline;
 
 let collisionCamera, collisionPosRT, collisionPosMaterial;
 
-let starTree;
+let scenePassPixel;
 
 init();
 
@@ -104,7 +108,7 @@ async function init() {
   }
 
   const starTree = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.5, 0),
+    new THREE.IcosahedronGeometry(1, 0),
     new THREE.MeshBasicMaterial({
       color: 0xfcfb9e,
     }),
@@ -137,7 +141,7 @@ async function init() {
 
   //
 
-  renderer = new THREE.WebGPURenderer({ antialias: true });
+  renderer = new THREE.WebGPURenderer();
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -152,7 +156,7 @@ async function init() {
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 10, 0);
-  controls.minDistance = 25;
+  controls.minDistance = 10;
   controls.maxDistance = 35;
   controls.maxPolarAngle = Math.PI / 1.7;
   controls.autoRotate = true;
@@ -161,7 +165,13 @@ async function init() {
 
   // post processing
 
-  const scenePass = pass(scene, camera);
+  const scenePass = pixelationPass(
+    scene,
+    camera,
+    6,
+    uniform(0.3),
+    uniform(0.4),
+  );
   const scenePassColor = scenePass.getTextureNode();
   const vignette = screenUV.distance(0.5).mul(1.35).clamp().oneMinus();
 
