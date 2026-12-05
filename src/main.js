@@ -148,14 +148,6 @@ async function init() {
 
   //
 
-  // controls
-
-  controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 0.7, 0);
-  controls.autoRotate = true;
-  controls.autoRotateSpeed = -5;
-  controls.update();
-
   // render
 
   renderer = new THREE.WebGPURenderer();
@@ -168,8 +160,13 @@ async function init() {
 
   await renderer.init();
 
-  renderPipeline = new THREE.RenderPipeline(renderer);
-  renderPipeline.outputNode = scenePass;
+  // controls
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0.7, 0);
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = -5;
+  controls.update();
 
   // post processing
 
@@ -180,6 +177,9 @@ async function init() {
     uniform(0.3),
     uniform(0.4),
   );
+
+  renderPipeline = new THREE.RenderPipeline(renderer);
+  renderPipeline.outputNode = scenePass;
 
   window.addEventListener("resize", onWindowResize);
 }
