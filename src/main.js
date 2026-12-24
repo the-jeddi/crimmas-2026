@@ -1,6 +1,14 @@
 import { Inspector } from "three/examples/jsm/inspector/Inspector.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { uniform } from "three/tsl";
+import {
+  uniform,
+  hash,
+  instanceIndex,
+  mod,
+  positionLocal,
+  time,
+  vec3,
+} from "three/tsl";
 
 // for pixelation
 import { pixelationPass } from "three/examples/jsm/tsl/display/PixelationPassNode.js";
@@ -11,12 +19,19 @@ let camera, scene, renderer;
 let controls;
 let renderPipeline;
 
+let snowflakes = [];
+
+// snow settings
+const SNOW_COUNT = 1000;
+const SNOW_AREA = 6;
+const SNOW_HEIGHT = 4;
+
 init();
 
 async function init() {
   const aspectRatio = window.innerWidth / window.innerHeight;
 
-  // camera
+  // camera setup
 
   camera = new THREE.OrthographicCamera(
     -aspectRatio,
@@ -34,19 +49,47 @@ async function init() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x151729);
 
-  // textures
+  //  for snow particles
 
-  // const loader = new THREE.TextureLoader();
-  // const texChecker = pixelTexture(
-  //   loader.load("src/assets/crimmas-tree-texture.jpg"),
-  // );
-  // const texChecker2 = pixelTexture(
-  //   loader.load("src/assets/crimmas-tree-texture.jpg"),
-  // );
-  // texChecker.repeat.set(3, 3);
-  // texChecker2.repeat.set(1.5, 1.5);
+  createSnow();
 
-  // lights
+  // const textureLoader = new THREE.TextureLoader();
+  // const snowflakeTexture = textureLoader.load(
+  //   "https://raw.githubusercontent.com/mickaellherminez/img/main/codepen/snowflake.png",
+  // );
+
+  // const snowflakeMaterial = new THREE.SpriteMaterial({
+  //   map: snowflakeTexture,
+  //   opacity: 0.9,
+  //   transparent: true,
+  //   depthWrite: false,
+  // });
+
+  // for (let i = 0; i < 200; i++) {
+  //   const snowflake = new THREE.Sprite(snowflakeMaterial.clone());
+
+  //   // randomize color
+  //   const randomColor = Math.random() * 0xffffff;
+  //   snowflake.material.color.setHex(randomColor);
+
+  //   // randomize position
+  //   snowflake.position.set(
+  //     (Math.random() - 0.5) * 6, // x
+  //     Math.random() * 4, // y
+  //     (Math.random() - 0.5) * 6, // z
+  //   );
+
+  //   // randomize scale
+  //   snowflake.scale.setScalar(Math.random() * 0.1 + 0.05);
+
+  //   // store random speed
+  //   snowflake.userData.speed = Math.random() * 0.007 + 0.003;
+
+  //   scene.add(snowflake);
+  //   snowflakes.push(snowflake);
+  // }
+
+  // lights setup
 
   scene.add(new THREE.AmbientLight(0x757f8e, 5));
 
@@ -71,22 +114,26 @@ async function init() {
   spotLight.castShadow = true;
   scene.add(spotLight);
 
-  // models
+  // models setup
+  // floor
 
-  // tree
+  const planeGeometry = new THREE.CircleGeometry(5, 16);
+  const planeMaterial = new THREE.MeshPhongMaterial({ color: 0xfffafa });
+  const planeMesh = new THREE.Mesh(planeGeometry, planeMaterial);
+  planeMesh.receiveShadow = true;
+  planeMesh.rotation.x = -Math.PI / 2;
+  scene.add(planeMesh);
+
+  // tree function and objects
 
   function tree(count = 8) {
     const coneMaterial = new THREE.MeshPhongMaterial({
       //   map: texChecker2,
       color: 0x0d492c,
-      roughness: 0.6,
-      metalness: 0,
       //   wireframe: true,
     });
     const logMaterial = new THREE.MeshPhongMaterial({
       color: 0xa67648,
-      roughness: 0.6,
-      metalness: 0,
       //   wireframe: true,
     });
 
@@ -118,7 +165,7 @@ async function init() {
 
   const starTree = new THREE.Mesh(
     new THREE.IcosahedronGeometry(0.5),
-    new THREE.MeshBasicMaterial({
+    new THREE.MeshPhongMaterial({
       color: 0xfcfb9e,
       emissive: 0x4f7e8b,
       shininess: 10,
@@ -135,20 +182,9 @@ async function init() {
   starTree.position.y = 1.8;
   scene.add(starTree);
 
-  // floor
-
-  const planeSideLength = 2;
-  const planeMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(planeSideLength, planeSideLength),
-    new THREE.MeshPhongMaterial(),
-  );
-  planeMesh.receiveShadow = true;
-  planeMesh.rotation.x = -Math.PI / 2;
-  scene.add(planeMesh);
-
   //
 
-  // render
+  // render setup
 
   renderer = new THREE.WebGPURenderer();
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -160,29 +196,33 @@ async function init() {
 
   await renderer.init();
 
-  // controls
+  // controls setup
 
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 0.7, 0);
+  controls.target.set(0, 1, 0);
+
+  controls.minPolarAngle = 1; // min vertical orbit
+  controls.maxPolarAngle = 1.4; // max vertical orbit
+  controls.minZoom = 0.8;
+  controls.maxZoom = 3;
+  controls.enablePan = false;
+
+  // TODO: put into settings
   controls.autoRotate = true;
-  controls.autoRotateSpeed = -5;
+  controls.autoRotateSpeed = -2;
+  controls.enableDamping = true;
   controls.update();
 
-  // post processing
-
-  const scenePass = pixelationPass(
-    scene,
-    camera,
-    6,
-    uniform(0.3),
-    uniform(0.4),
-  );
+  // post processing setup
+  const scenePass = pixelationPass(scene, camera, 6, uniform(0.3), uniform(1));
 
   renderPipeline = new THREE.RenderPipeline(renderer);
   renderPipeline.outputNode = scenePass;
 
   window.addEventListener("resize", onWindowResize);
 }
+
+// event handlers and update loops
 
 function onWindowResize() {
   const aspectRatio = window.innerWidth / window.innerHeight;
@@ -191,21 +231,44 @@ function onWindowResize() {
   camera.updateProjectionMatrix();
 
   renderer.setSize(window.innerWidth, window.innerHeight);
+  controls.update();
 }
 
 function animate() {
+  // snowflakes.forEach((snowflake) => {
+  //   snowflake.position.y -= snowflake.userData.speed;
+
+  //   // reset position when snowflake goes out of bounds
+  //   if (snowflake.position.y < 0) {
+  //     snowflake.position.y = 4;
+  //     snowflake.position.x = (Math.random() - 0.5) * 6;
+  //     snowflake.position.z = (Math.random() - 0.5) * 6;
+  //   }
+  // });
+
   controls.update();
   renderPipeline.render();
 }
 
 // helper functions
+function createSnow() {
+  const rand = (n) => hash(instanceIndex.add(n * SNOW_COUNT));
 
-// function pixelTexture(texture) {
-//   texture.minFilter = THREE.NearestFilter;
-//   texture.magFilter = THREE.NearestFilter;
-//   texture.generateMipmaps = false;
-//   texture.wrapS = THREE.RepeatWrapping;
-//   texture.wrapT = THREE.RepeatWrapping;
-//   texture.colorSpace = THREE.SRGBColorSpace;
-//   return texture;
-// }
+  const x = rand(1).sub(0.5).mul(SNOW_AREA);
+  const z = rand(2).sub(0.5).mul(SNOW_AREA);
+  const speed = rand(3).mul(0.42).add(0.18); // units per second
+  // mod() wraps the flake back to the top
+  const y = mod(rand(4).mul(SNOW_HEIGHT).sub(time.mul(speed)), SNOW_HEIGHT);
+
+  const material = new THREE.MeshBasicNodeMaterial();
+  // material.colorNode = vec3(rand(5), rand(6), rand(7));
+  material.colorNode = 0xffffff;
+  material.positionNode = positionLocal
+    .mul(rand(8).add(0.5))
+    .add(vec3(x, y, z));
+
+  const snow = new THREE.Mesh(new THREE.SphereGeometry(0.025, 5, 5), material);
+  snow.count = SNOW_COUNT;
+  snow.frustumCulled = false;
+  scene.add(snow);
+}
