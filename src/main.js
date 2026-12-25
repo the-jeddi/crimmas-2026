@@ -346,7 +346,6 @@ async function init() {
   renderer = new THREE.WebGPURenderer();
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.inspector = new Inspector();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.BasicShadowMap;
   document.body.appendChild(renderer.domElement);
