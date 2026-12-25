@@ -102,6 +102,7 @@ async function init() {
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x151729);
+  scene.fog = new THREE.Fog(0x151729, 2.2, 5);
 
   //  for snow particles
 
@@ -314,6 +315,18 @@ async function init() {
         scene.add(note);
         notes.push(note);
       }
+    },
+    undefined,
+    function (error) {
+      console.error(error);
+    },
+  );
+
+  // gift model
+  loader.load(
+    giftsModel,
+    function (gltf) {
+      addGifts(gltf.scene);
     },
     undefined,
     function (error) {
@@ -550,4 +563,46 @@ function decorate(cone, count) {
   }
 
   cone.add(ornaments);
+}
+
+function addGifts(model, count = 10) {
+  const size = new THREE.Box3()
+    .setFromObject(model)
+    .getSize(new THREE.Vector3());
+  model.scale.multiplyScalar(1 / Math.max(size.x, size.y, size.z));
+  const box = new THREE.Box3().setFromObject(model);
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.sub(new THREE.Vector3(center.x, box.min.y, center.z));
+
+  for (let i = 0; i < count; i++) {
+    const copy = model.clone();
+
+    copy.traverse((child) => {
+      if (!child.isMesh) return;
+      child.material = child.material.clone();
+      child.material.color.setHSL(Math.random(), 0.7, 0.5);
+      child.castShadow = true;
+      // child.receiveShadow = true;
+    });
+
+    const gift = new THREE.Group();
+    gift.add(copy);
+
+    const angle = ((i + Math.random() * 0.5) / count) * Math.PI * 2;
+    const distance = THREE.MathUtils.randFloat(0.8, 1);
+    gift.position.set(
+      Math.cos(angle) * distance,
+      0,
+      Math.sin(angle) * distance,
+    );
+
+    gift.scale.setScalar(THREE.MathUtils.randFloat(0.15, 0.35));
+    gift.rotation.set(
+      THREE.MathUtils.randFloatSpread(0), // tilt
+      Math.random() * Math.PI * 2, // turn
+      THREE.MathUtils.randFloatSpread(0), // tilt
+    );
+
+    scene.add(gift);
+  }
 }
