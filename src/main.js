@@ -1,4 +1,3 @@
-import { Inspector } from "three/examples/jsm/inspector/Inspector.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { uniform, positionLocal } from "three/tsl";
 import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
